@@ -128,7 +128,7 @@ final class VariantBehaviorVerifier {
         Object value = selected.getConstructor(String.class).newInstance(PROPERTY);
         Method setInternal = selected.getDeclaredMethod("setInternalString", String.class);
         setInternal.setAccessible(true);
-        setInternal.invoke(value, new Object[]{null});
+        setInternal.invoke(value, (Object) null);
         check(invoke(selected, value, "get") == null,
                 "Il ramo setInternalString(null) deve azzerare il valore");
         RuntimeException invalid = expectRuntime(() -> setInternal.invoke(value, "invalid"));
