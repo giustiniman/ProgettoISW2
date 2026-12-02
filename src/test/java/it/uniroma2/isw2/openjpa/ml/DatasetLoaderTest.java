@@ -37,7 +37,8 @@ class DatasetLoaderTest {
         ReleaseFold fold = dataset.walkForwardFolds().get(0);
 
         PreparedData prepared = new DataPreprocessor(2).prepare(
-                fold.training(), fold.test(), PipelineVariant.BALANCING, 42);
+                fold.training(), fold.test(),
+                new Experiment(ClassifierType.RANDOM_FOREST, PipelineVariant.BALANCING), 42);
 
         assertNull(prepared.training().attribute("Project"));
         assertNull(prepared.training().attribute("Release"));
@@ -47,8 +48,26 @@ class DatasetLoaderTest {
         assertEquals("Buggy", prepared.training().classAttribute().name());
 
         PreparedData selected = new DataPreprocessor(2).prepare(
-                fold.training(), fold.test(), PipelineVariant.FEATURE_SELECTION, 42);
+                fold.training(), fold.test(),
+                new Experiment(ClassifierType.RANDOM_FOREST, PipelineVariant.INFO_GAIN), 42);
         assertEquals(3, selected.training().numAttributes()); // due feature + target
+    }
+
+    @Test
+    void supportsEveryFeatureSelectionStrategyInsideTheTrainingFold() throws Exception {
+        Dataset dataset = new DatasetLoader().load(writeDataset());
+        ReleaseFold fold = dataset.walkForwardFolds().get(1);
+        DataPreprocessor preprocessor = new DataPreprocessor(2);
+
+        for (PipelineVariant pipeline : List.of(PipelineVariant.INFO_GAIN,
+                PipelineVariant.SPEARMAN, PipelineVariant.WRAPPER_FORWARD,
+                PipelineVariant.WRAPPER_BACKWARD)) {
+            PreparedData prepared = preprocessor.prepare(fold.training(), fold.test(),
+                    new Experiment(ClassifierType.NAIVE_BAYES, pipeline), 42);
+            assertTrue(prepared.training().numAttributes() >= 2);
+            assertEquals(prepared.training().numAttributes(), prepared.test().numAttributes());
+            assertEquals("Buggy", prepared.training().classAttribute().name());
+        }
     }
 
     @Test

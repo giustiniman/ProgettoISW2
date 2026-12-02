@@ -1,0 +1,7 @@
+Feature,PearsonCorrelationWithBuggy,Direction
+"LOC",0.3984814848286832,Positive
+"WMC",0.40314691553428145,Positive
+"CBO",0.4035931247447182,Positive
+"RFC",0.4419431985037603,Positive
+"LCOM",0.28098565337657166,Positive
+"NSmells",0.3299103190865972,Positive

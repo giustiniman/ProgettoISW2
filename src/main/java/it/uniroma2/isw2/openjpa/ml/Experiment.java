@@ -49,16 +49,24 @@ enum ClassifierType {
 }
 
 enum PipelineVariant {
-    BASELINE("Baseline", false, false),
-    FEATURE_SELECTION("FeatureSelection", true, false),
-    BALANCING("Balancing", false, true),
-    FEATURE_SELECTION_AND_BALANCING("FeatureSelection+Balancing", true, true);
+    BASELINE("Baseline", FeatureSelectionMethod.NONE, false),
+    BALANCING("Balancing", FeatureSelectionMethod.NONE, true),
+    INFO_GAIN("InfoGain", FeatureSelectionMethod.INFO_GAIN, false),
+    INFO_GAIN_AND_BALANCING("InfoGain+Balancing", FeatureSelectionMethod.INFO_GAIN, true),
+    SPEARMAN("Spearman", FeatureSelectionMethod.SPEARMAN, false),
+    SPEARMAN_AND_BALANCING("Spearman+Balancing", FeatureSelectionMethod.SPEARMAN, true),
+    WRAPPER_FORWARD("WrapperForward", FeatureSelectionMethod.WRAPPER_FORWARD, false),
+    WRAPPER_FORWARD_AND_BALANCING(
+            "WrapperForward+Balancing", FeatureSelectionMethod.WRAPPER_FORWARD, true),
+    WRAPPER_BACKWARD("WrapperBackward", FeatureSelectionMethod.WRAPPER_BACKWARD, false),
+    WRAPPER_BACKWARD_AND_BALANCING(
+            "WrapperBackward+Balancing", FeatureSelectionMethod.WRAPPER_BACKWARD, true);
 
     private final String label;
-    private final boolean featureSelection;
+    private final FeatureSelectionMethod featureSelection;
     private final boolean balancing;
 
-    PipelineVariant(String label, boolean featureSelection, boolean balancing) {
+    PipelineVariant(String label, FeatureSelectionMethod featureSelection, boolean balancing) {
         this.label = label;
         this.featureSelection = featureSelection;
         this.balancing = balancing;
@@ -68,11 +76,24 @@ enum PipelineVariant {
         return label;
     }
 
-    boolean usesFeatureSelection() {
+    FeatureSelectionMethod featureSelection() {
         return featureSelection;
     }
 
     boolean usesBalancing() {
         return balancing;
     }
+
+    boolean usesWrapper() {
+        return featureSelection == FeatureSelectionMethod.WRAPPER_FORWARD
+                || featureSelection == FeatureSelectionMethod.WRAPPER_BACKWARD;
+    }
+}
+
+enum FeatureSelectionMethod {
+    NONE,
+    INFO_GAIN,
+    SPEARMAN,
+    WRAPPER_FORWARD,
+    WRAPPER_BACKWARD
 }

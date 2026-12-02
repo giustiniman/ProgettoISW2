@@ -9,11 +9,13 @@ import weka.core.Instance;
 import weka.core.Instances;
 import weka.core.Utils;
 
+import java.io.Serial;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Random;
 import java.util.logging.Logger;
+import java.util.stream.Stream;
 
 final class ModelEvaluator {
 
@@ -38,9 +40,9 @@ final class ModelEvaluator {
             LOGGER.info(() -> String.format(Locale.ROOT, "  walk-forward: %s / %s",
                     experiment.classifier().label(), experiment.pipeline().label()));
             List<ScoredPrediction> allPredictions = new ArrayList<>();
-            for (ReleaseFold fold : folds) {
-                int seed = baseSeed + fold.index();
-                PredictionBatch batch = evaluate(experiment, fold.training(), fold.test(), seed);
+            for (WalkFoldEvaluation evaluated : evaluateWalkFolds(experiment, folds)) {
+                ReleaseFold fold = evaluated.fold();
+                PredictionBatch batch = evaluated.batch();
                 allPredictions.addAll(batch.predictions());
                 details.add(new DetailResult(experiment, fold.index(), fold.testRelease(),
                         fold.training().numInstances(), batch.trainingAfterBalancing(),
@@ -68,12 +70,13 @@ final class ModelEvaluator {
                 Random random = new Random((long) baseSeed + repeat);
                 randomized.randomize(random);
                 randomized.stratify(folds);
-                List<ScoredPrediction> predictions = new ArrayList<>();
+                List<FoldInput> foldInputs = new ArrayList<>(folds);
                 for (int fold = 0; fold < folds; fold++) {
-                    Instances training = randomized.trainCV(folds, fold);
-                    Instances test = randomized.testCV(folds, fold);
-                    PredictionBatch batch = evaluate(experiment, training, test,
-                            baseSeed + repeat * folds + fold);
+                    foldInputs.add(new FoldInput(randomized.trainCV(folds, fold),
+                            randomized.testCV(folds, fold), baseSeed + repeat * folds + fold));
+                }
+                List<ScoredPrediction> predictions = new ArrayList<>();
+                for (PredictionBatch batch : evaluateFolds(experiment, foldInputs)) {
                     predictions.addAll(batch.predictions());
                 }
                 repetitions.add(PerformanceMetrics.from(predictions));
@@ -85,10 +88,46 @@ final class ModelEvaluator {
         return List.copyOf(summaries);
     }
 
+    private List<WalkFoldEvaluation> evaluateWalkFolds(Experiment experiment,
+                                                        List<ReleaseFold> folds) throws Exception {
+        Stream<ReleaseFold> stream = experiment.pipeline().usesWrapper()
+                ? folds.parallelStream() : folds.stream();
+        try {
+            return stream.map(fold -> new WalkFoldEvaluation(fold,
+                            evaluateUnchecked(experiment, fold.training(), fold.test(),
+                                    baseSeed + fold.index())))
+                    .toList();
+        } catch (EvaluationException exception) {
+            throw exception.checkedCause();
+        }
+    }
+
+    private List<PredictionBatch> evaluateFolds(Experiment experiment,
+                                                List<FoldInput> folds) throws Exception {
+        Stream<FoldInput> stream = experiment.pipeline().usesWrapper()
+                ? folds.parallelStream() : folds.stream();
+        try {
+            return stream.map(fold -> evaluateUnchecked(experiment, fold.training(),
+                    fold.test(), fold.seed())).toList();
+        } catch (EvaluationException exception) {
+            throw exception.checkedCause();
+        }
+    }
+
+    private PredictionBatch evaluateUnchecked(Experiment experiment, Instances training,
+                                              Instances test, int seed) {
+        try {
+            return evaluate(experiment, training, test, seed);
+        } catch (Exception exception) {
+            throw new EvaluationException(exception);
+        }
+    }
+
     private PredictionBatch evaluate(Experiment experiment, Instances rawTraining,
                                      Instances rawTest, int seed) throws Exception {
-        PreparedData prepared = preprocessor.prepare(rawTraining, rawTest, experiment.pipeline(), seed);
-        Classifier classifier = experiment.newClassifier(seed, randomForestThreads);
+        PreparedData prepared = preprocessor.prepare(rawTraining, rawTest, experiment, seed);
+        int executionSlots = experiment.pipeline().usesWrapper() ? 1 : randomForestThreads;
+        Classifier classifier = experiment.newClassifier(seed, executionSlots);
         classifier.buildClassifier(prepared.training());
 
         Attribute rawLoc = rawTest.attribute("LOC");
@@ -125,5 +164,25 @@ final class ModelEvaluator {
 
     private record PredictionBatch(List<ScoredPrediction> predictions,
                                    int trainingAfterBalancing, int featureCount) {
+    }
+
+    private record WalkFoldEvaluation(ReleaseFold fold, PredictionBatch batch) {
+    }
+
+    private record FoldInput(Instances training, Instances test, int seed) {
+    }
+
+    private static final class EvaluationException extends RuntimeException {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private EvaluationException(Exception cause) {
+            super(cause);
+        }
+
+        private Exception checkedCause() {
+            return (Exception) getCause();
+        }
     }
 }

@@ -33,11 +33,11 @@ public final class TrainedModel {
                                      int seed, int randomForestThreads) throws Exception {
         ClassifierType classifierType = classifierType(classifierLabel);
         PipelineVariant pipeline = pipeline(pipelineLabel);
+        Experiment experiment = new Experiment(classifierType, pipeline);
         DataPreprocessor preprocessor = new DataPreprocessor(featureSelectionCount);
-        FittedPreprocessor fitted = preprocessor.fit(rawTraining, pipeline);
+        FittedPreprocessor fitted = preprocessor.fit(rawTraining, experiment, seed);
         Instances training = fitted.trainingForClassifier(seed);
-        Classifier classifier = new Experiment(classifierType, pipeline)
-                .newClassifier(seed, randomForestThreads);
+        Classifier classifier = experiment.newClassifier(seed, randomForestThreads);
         classifier.buildClassifier(training);
 
         int positiveClass = training.classAttribute().indexOfValue("Yes");

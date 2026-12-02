@@ -1,0 +1,259 @@
+package it.uniroma2.isw2.openjpa.refactoring;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+
+final class VariantBehaviorVerifier {
+
+    TestOutcome run(Path classesDirectory, String simpleName, int variant) {
+        try (SelectedClassLoader loader = new SelectedClassLoader(
+                new URL[]{classesDirectory.toUri().toURL()},
+                getClass().getClassLoader(), qualifiedName(simpleName))) {
+            Class<?> selected = loader.loadClass(qualifiedName(simpleName));
+            int blackBox = variant >= 2 ? runBlackBox(selected, simpleName) : 0;
+            int controlFlow = variant >= 3 ? runControlFlow(selected, simpleName) : 0;
+            int mutation = variant >= 4 ? runMutationOriented(selected, simpleName) : 0;
+            return new TestOutcome(status(variant >= 2), status(variant >= 3),
+                    status(variant >= 4), blackBox + controlFlow + mutation, "");
+        } catch (Exception | LinkageError error) {
+            String message = error.getMessage() == null ? error.getClass().getSimpleName()
+                    : error.getClass().getSimpleName() + ": " + error.getMessage();
+            return new TestOutcome(variant >= 2 ? "FAIL" : "NOT_RUN",
+                    variant >= 3 ? "FAIL" : "NOT_RUN",
+                    variant >= 4 ? "FAIL" : "NOT_RUN", 0, message);
+        }
+    }
+
+    private static int runBlackBox(Class<?> selected, String simpleName) throws Exception {
+        return simpleName.equals("DelegatingBroker")
+                ? brokerBlackBox(selected) : objectValueBlackBox(selected);
+    }
+
+    private static int runControlFlow(Class<?> selected, String simpleName) throws Exception {
+        return simpleName.equals("DelegatingBroker")
+                ? brokerControlFlow(selected) : objectValueControlFlow(selected);
+    }
+
+    private static int runMutationOriented(Class<?> selected, String simpleName) throws Exception {
+        return simpleName.equals("DelegatingBroker")
+                ? brokerMutationOriented(selected) : objectValueMutationOriented(selected);
+    }
+
+    private static int brokerBlackBox(Class<?> selected) throws Exception {
+        BrokerFixture fixture = brokerFixture(selected, true);
+        check(invoke(selected, fixture.wrapper(), "getDelegate") == fixture.delegate(),
+                "getDelegate non restituisce il delegate diretto");
+        check(Boolean.TRUE.equals(invoke(selected, fixture.wrapper(), "getMultithreaded")),
+                "getMultithreaded non delega il valore");
+        invoke(selected, fixture.wrapper(), "setMultithreaded",
+                new Class<?>[]{boolean.class}, false);
+        check(fixture.calls().getOrDefault("setMultithreaded", 0) == 1,
+                "setMultithreaded non viene delegato una sola volta");
+        RuntimeException translated = expectRuntime(() ->
+                invoke(selected, fixture.wrapper(), "close"));
+        check(translated instanceof IllegalArgumentException
+                        && "translated".equals(translated.getMessage()),
+                "La RuntimeException del delegate non viene tradotta");
+        return 4;
+    }
+
+    private static int brokerControlFlow(Class<?> selected) throws Exception {
+        BrokerFixture direct = brokerFixture(selected, false);
+        Object nested = selected.getConstructor(
+                        Class.forName("org.apache.openjpa.kernel.Broker"))
+                .newInstance(direct.wrapper());
+        check(invoke(selected, nested, "getInnermostDelegate") == direct.delegate(),
+                "Il ramo con delegate annidato non raggiunge il broker nativo");
+        check((Boolean) invoke(selected, direct.wrapper(), "equals",
+                new Class<?>[]{Object.class}, direct.wrapper()), "equals deve essere riflessivo");
+        check((Boolean) invoke(selected, direct.wrapper(), "equals",
+                new Class<?>[]{Object.class}, nested), "equals non scarta il wrapper annidato");
+        check(!(Boolean) invoke(selected, direct.wrapper(), "equals",
+                new Class<?>[]{Object.class}, new Object()), "equals accetta un oggetto estraneo");
+        RuntimeException original = expectRuntime(() ->
+                invoke(selected, direct.wrapper(), "close"));
+        check(original instanceof IllegalStateException
+                        && "delegate".equals(original.getMessage()),
+                "Senza translator l'eccezione originale deve essere preservata");
+        return 4;
+    }
+
+    private static int brokerMutationOriented(Class<?> selected) throws Exception {
+        BrokerFixture fixture = brokerFixture(selected, false);
+        Object listener = new Object();
+        Class<?>[] classes = {String.class, Integer.class};
+        invoke(selected, fixture.wrapper(), "addLifecycleListener",
+                new Class<?>[]{Object.class, Class[].class}, listener, classes);
+        check(fixture.lastArguments().get("addLifecycleListener")[0] == listener,
+                "Il listener non viene inoltrato");
+        check(fixture.lastArguments().get("addLifecycleListener")[1] == classes,
+                "L'array varargs non viene inoltrato senza modifiche");
+        check((Integer) invoke(selected, fixture.wrapper(), "hashCode") == 37,
+                "hashCode non usa il broker nativo");
+        return 3;
+    }
+
+    private static int objectValueBlackBox(Class<?> selected) throws Exception {
+        Object value = selected.getConstructor(String.class).newInstance("property");
+        Object marker = new Object();
+        invoke(selected, value, "set", new Class<?>[]{Object.class}, marker);
+        check(invoke(selected, value, "get") == marker, "set/get non conserva il valore");
+        check(invoke(selected, value, "getValueType") == Object.class,
+                "getValueType deve restituire Object.class");
+        RuntimeException instantiate = expectRuntime(() -> invoke(selected, value, "instantiate",
+                new Class<?>[]{Class.class,
+                        Class.forName("org.apache.openjpa.lib.conf.Configuration"), boolean.class},
+                String.class, null, true));
+        check(instantiate instanceof UnsupportedOperationException,
+                "instantiate deve restare non supportato");
+        return 3;
+    }
+
+    private static int objectValueControlFlow(Class<?> selected) throws Exception {
+        Object value = selected.getConstructor(String.class).newInstance("property");
+        Method setInternal = selected.getDeclaredMethod("setInternalString", String.class);
+        setInternal.setAccessible(true);
+        setInternal.invoke(value, new Object[]{null});
+        check(invoke(selected, value, "get") == null,
+                "Il ramo setInternalString(null) deve azzerare il valore");
+        RuntimeException invalid = expectRuntime(() -> setInternal.invoke(value, "invalid"));
+        check(invalid instanceof IllegalArgumentException,
+                "Il ramo non-null deve rifiutare la stringa");
+        return 2;
+    }
+
+    private static int objectValueMutationOriented(Class<?> selected) throws Exception {
+        Object value = selected.getConstructor(String.class).newInstance("property");
+        Object marker = new Object();
+        invoke(selected, value, "set", new Class<?>[]{Object.class, boolean.class}, marker, true);
+        check(invoke(selected, value, "get") == marker,
+                "Il flag derived non deve impedire l'assegnazione");
+        invoke(selected, value, "set", new Class<?>[]{Object.class}, new Object[]{null});
+        check(invoke(selected, value, "get") == null, "set(null) deve azzerare il valore");
+        return 2;
+    }
+
+    private static BrokerFixture brokerFixture(Class<?> selected, boolean translator)
+            throws Exception {
+        Class<?> brokerType = Class.forName("org.apache.openjpa.kernel.Broker");
+        Map<String, Integer> calls = new HashMap<>();
+        Map<String, Object[]> lastArguments = new HashMap<>();
+        Object delegate = Proxy.newProxyInstance(brokerType.getClassLoader(),
+                new Class<?>[]{brokerType}, (proxy, method, arguments) -> {
+                    String name = method.getName();
+                    calls.merge(name, 1, Integer::sum);
+                    lastArguments.put(name, arguments == null ? new Object[0] : arguments);
+                    if (name.equals("hashCode")) return 37;
+                    if (name.equals("equals")) return proxy == arguments[0];
+                    if (name.equals("toString")) return "broker-proxy";
+                    if (name.equals("getMultithreaded")) return true;
+                    if (name.equals("close")) throw new IllegalStateException("delegate");
+                    return defaultValue(method.getReturnType());
+                });
+        Object wrapper;
+        if (translator) {
+            Class<?> translatorType = Class.forName(
+                    "org.apache.openjpa.util.RuntimeExceptionTranslator");
+            Object translatorProxy = Proxy.newProxyInstance(translatorType.getClassLoader(),
+                    new Class<?>[]{translatorType}, (proxy, method, arguments) ->
+                            new IllegalArgumentException("translated", (Throwable) arguments[0]));
+            Constructor<?> constructor = selected.getConstructor(brokerType, translatorType);
+            wrapper = constructor.newInstance(delegate, translatorProxy);
+        } else {
+            wrapper = selected.getConstructor(brokerType).newInstance(delegate);
+        }
+        return new BrokerFixture(delegate, wrapper, calls, lastArguments);
+    }
+
+    private static Object invoke(Class<?> owner, Object target, String name,
+                                 Class<?>[] parameterTypes, Object... arguments) throws Exception {
+        return owner.getMethod(name, parameterTypes).invoke(target, arguments);
+    }
+
+    private static Object invoke(Class<?> owner, Object target, String name) throws Exception {
+        return invoke(owner, target, name, new Class<?>[0]);
+    }
+
+    private static RuntimeException expectRuntime(ThrowingAction action) throws Exception {
+        try {
+            action.run();
+        } catch (InvocationTargetException exception) {
+            Throwable cause = exception.getCause();
+            if (cause instanceof InvocationTargetException nested) {
+                cause = nested.getCause();
+            }
+            if (cause instanceof RuntimeException runtime) {
+                return runtime;
+            }
+            throw exception;
+        }
+        throw new AssertionError("Era attesa una RuntimeException");
+    }
+
+    private static Object defaultValue(Class<?> type) {
+        if (!type.isPrimitive()) return null;
+        if (type == boolean.class) return false;
+        if (type == char.class) return '\0';
+        if (type == byte.class) return (byte) 0;
+        if (type == short.class) return (short) 0;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        if (type == float.class) return 0F;
+        return 0D;
+    }
+
+    private static String qualifiedName(String simpleName) {
+        return simpleName.equals("DelegatingBroker")
+                ? "org.apache.openjpa.kernel.DelegatingBroker"
+                : "org.apache.openjpa.lib.conf.ObjectValue";
+    }
+
+    private static String status(boolean run) {
+        return run ? "PASS" : "NOT_RUN";
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
+    private interface ThrowingAction {
+        void run() throws Exception;
+    }
+
+    record TestOutcome(String blackBox, String controlFlow, String mutationOriented,
+                       int assertions, String failure) {
+    }
+
+    private record BrokerFixture(Object delegate, Object wrapper, Map<String, Integer> calls,
+                                 Map<String, Object[]> lastArguments) {
+    }
+
+    private static final class SelectedClassLoader extends URLClassLoader {
+        private final String selectedClass;
+
+        private SelectedClassLoader(URL[] urls, ClassLoader parent, String selectedClass) {
+            super(urls, parent);
+            this.selectedClass = selectedClass;
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (!name.equals(selectedClass)) {
+                return super.loadClass(name, resolve);
+            }
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> loaded = findLoadedClass(name);
+                if (loaded == null) loaded = findClass(name);
+                if (resolve) resolveClass(loaded);
+                return loaded;
+            }
+        }
+    }
+}

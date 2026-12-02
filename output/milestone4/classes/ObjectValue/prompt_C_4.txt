@@ -1,0 +1,9 @@
+You are an expert Java developer. Improve the maintainability of the attached C_0 class.
+
+Create C_4 without changing C_0 functionality and remove these PMD design and best-practice violations:
+- No PMD design/best-practice violations were found.
+
+The black-box, control-flow and mutation-oriented tests in tests/BB, tests/CF and tests/MT are provided and must pass.
+
+Do not include changes different from this request. C_4 must replace C_0 and work with the other components exactly as C_0 currently does.
+Return the complete Java source file. Take all the time needed to provide a complete and accurate result.
