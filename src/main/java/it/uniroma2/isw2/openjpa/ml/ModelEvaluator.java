@@ -88,6 +88,7 @@ final class ModelEvaluator {
         return List.copyOf(summaries);
     }
 
+    @SuppressWarnings("java:S112")
     private List<WalkFoldEvaluation> evaluateWalkFolds(Experiment experiment,
                                                         List<ReleaseFold> folds) throws Exception {
         Stream<ReleaseFold> stream = experiment.pipeline().usesWrapper()
@@ -102,6 +103,7 @@ final class ModelEvaluator {
         }
     }
 
+    @SuppressWarnings("java:S112")
     private List<PredictionBatch> evaluateFolds(Experiment experiment,
                                                 List<FoldInput> folds) throws Exception {
         Stream<FoldInput> stream = experiment.pipeline().usesWrapper()

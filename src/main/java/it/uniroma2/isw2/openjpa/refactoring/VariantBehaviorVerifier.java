@@ -10,7 +10,15 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 
+@SuppressWarnings("java:S112")
 final class VariantBehaviorVerifier {
+
+    private static final String NOT_RUN = "NOT_RUN";
+    private static final String DELEGATING_BROKER = "DelegatingBroker";
+    private static final String CLOSE = "close";
+    private static final String EQUALS = "equals";
+    private static final String ADD_LIFECYCLE_LISTENER = "addLifecycleListener";
+    private static final String PROPERTY = "property";
 
     TestOutcome run(Path classesDirectory, String simpleName, int variant) {
         try (SelectedClassLoader loader = new SelectedClassLoader(
@@ -25,24 +33,24 @@ final class VariantBehaviorVerifier {
         } catch (Exception | LinkageError error) {
             String message = error.getMessage() == null ? error.getClass().getSimpleName()
                     : error.getClass().getSimpleName() + ": " + error.getMessage();
-            return new TestOutcome(variant >= 2 ? "FAIL" : "NOT_RUN",
-                    variant >= 3 ? "FAIL" : "NOT_RUN",
-                    variant >= 4 ? "FAIL" : "NOT_RUN", 0, message);
+            return new TestOutcome(variant >= 2 ? "FAIL" : NOT_RUN,
+                    variant >= 3 ? "FAIL" : NOT_RUN,
+                    variant >= 4 ? "FAIL" : NOT_RUN, 0, message);
         }
     }
 
     private static int runBlackBox(Class<?> selected, String simpleName) throws Exception {
-        return simpleName.equals("DelegatingBroker")
+        return simpleName.equals(DELEGATING_BROKER)
                 ? brokerBlackBox(selected) : objectValueBlackBox(selected);
     }
 
     private static int runControlFlow(Class<?> selected, String simpleName) throws Exception {
-        return simpleName.equals("DelegatingBroker")
+        return simpleName.equals(DELEGATING_BROKER)
                 ? brokerControlFlow(selected) : objectValueControlFlow(selected);
     }
 
     private static int runMutationOriented(Class<?> selected, String simpleName) throws Exception {
-        return simpleName.equals("DelegatingBroker")
+        return simpleName.equals(DELEGATING_BROKER)
                 ? brokerMutationOriented(selected) : objectValueMutationOriented(selected);
     }
 
@@ -57,7 +65,7 @@ final class VariantBehaviorVerifier {
         check(fixture.calls().getOrDefault("setMultithreaded", 0) == 1,
                 "setMultithreaded non viene delegato una sola volta");
         RuntimeException translated = expectRuntime(() ->
-                invoke(selected, fixture.wrapper(), "close"));
+                invoke(selected, fixture.wrapper(), CLOSE));
         check(translated instanceof IllegalArgumentException
                         && "translated".equals(translated.getMessage()),
                 "La RuntimeException del delegate non viene tradotta");
@@ -71,14 +79,14 @@ final class VariantBehaviorVerifier {
                 .newInstance(direct.wrapper());
         check(invoke(selected, nested, "getInnermostDelegate") == direct.delegate(),
                 "Il ramo con delegate annidato non raggiunge il broker nativo");
-        check((Boolean) invoke(selected, direct.wrapper(), "equals",
+        check((Boolean) invoke(selected, direct.wrapper(), EQUALS,
                 new Class<?>[]{Object.class}, direct.wrapper()), "equals deve essere riflessivo");
-        check((Boolean) invoke(selected, direct.wrapper(), "equals",
+        check((Boolean) invoke(selected, direct.wrapper(), EQUALS,
                 new Class<?>[]{Object.class}, nested), "equals non scarta il wrapper annidato");
-        check(!(Boolean) invoke(selected, direct.wrapper(), "equals",
+        check(!(Boolean) invoke(selected, direct.wrapper(), EQUALS,
                 new Class<?>[]{Object.class}, new Object()), "equals accetta un oggetto estraneo");
         RuntimeException original = expectRuntime(() ->
-                invoke(selected, direct.wrapper(), "close"));
+                invoke(selected, direct.wrapper(), CLOSE));
         check(original instanceof IllegalStateException
                         && "delegate".equals(original.getMessage()),
                 "Senza translator l'eccezione originale deve essere preservata");
@@ -89,11 +97,11 @@ final class VariantBehaviorVerifier {
         BrokerFixture fixture = brokerFixture(selected, false);
         Object listener = new Object();
         Class<?>[] classes = {String.class, Integer.class};
-        invoke(selected, fixture.wrapper(), "addLifecycleListener",
+        invoke(selected, fixture.wrapper(), ADD_LIFECYCLE_LISTENER,
                 new Class<?>[]{Object.class, Class[].class}, listener, classes);
-        check(fixture.lastArguments().get("addLifecycleListener")[0] == listener,
+        check(fixture.lastArguments().get(ADD_LIFECYCLE_LISTENER)[0] == listener,
                 "Il listener non viene inoltrato");
-        check(fixture.lastArguments().get("addLifecycleListener")[1] == classes,
+        check(fixture.lastArguments().get(ADD_LIFECYCLE_LISTENER)[1] == classes,
                 "L'array varargs non viene inoltrato senza modifiche");
         check((Integer) invoke(selected, fixture.wrapper(), "hashCode") == 37,
                 "hashCode non usa il broker nativo");
@@ -101,7 +109,7 @@ final class VariantBehaviorVerifier {
     }
 
     private static int objectValueBlackBox(Class<?> selected) throws Exception {
-        Object value = selected.getConstructor(String.class).newInstance("property");
+        Object value = selected.getConstructor(String.class).newInstance(PROPERTY);
         Object marker = new Object();
         invoke(selected, value, "set", new Class<?>[]{Object.class}, marker);
         check(invoke(selected, value, "get") == marker, "set/get non conserva il valore");
@@ -117,7 +125,7 @@ final class VariantBehaviorVerifier {
     }
 
     private static int objectValueControlFlow(Class<?> selected) throws Exception {
-        Object value = selected.getConstructor(String.class).newInstance("property");
+        Object value = selected.getConstructor(String.class).newInstance(PROPERTY);
         Method setInternal = selected.getDeclaredMethod("setInternalString", String.class);
         setInternal.setAccessible(true);
         setInternal.invoke(value, new Object[]{null});
@@ -130,12 +138,12 @@ final class VariantBehaviorVerifier {
     }
 
     private static int objectValueMutationOriented(Class<?> selected) throws Exception {
-        Object value = selected.getConstructor(String.class).newInstance("property");
+        Object value = selected.getConstructor(String.class).newInstance(PROPERTY);
         Object marker = new Object();
         invoke(selected, value, "set", new Class<?>[]{Object.class, boolean.class}, marker, true);
         check(invoke(selected, value, "get") == marker,
                 "Il flag derived non deve impedire l'assegnazione");
-        invoke(selected, value, "set", new Class<?>[]{Object.class}, new Object[]{null});
+        invoke(selected, value, "set", new Class<?>[]{Object.class}, (Object) null);
         check(invoke(selected, value, "get") == null, "set(null) deve azzerare il valore");
         return 2;
     }
@@ -151,10 +159,10 @@ final class VariantBehaviorVerifier {
                     calls.merge(name, 1, Integer::sum);
                     lastArguments.put(name, arguments == null ? new Object[0] : arguments);
                     if (name.equals("hashCode")) return 37;
-                    if (name.equals("equals")) return proxy == arguments[0];
+                    if (name.equals(EQUALS)) return proxy == arguments[0];
                     if (name.equals("toString")) return "broker-proxy";
                     if (name.equals("getMultithreaded")) return true;
-                    if (name.equals("close")) throw new IllegalStateException("delegate");
+                    if (name.equals(CLOSE)) throw new IllegalStateException("delegate");
                     return defaultValue(method.getReturnType());
                 });
         Object wrapper;
@@ -210,13 +218,13 @@ final class VariantBehaviorVerifier {
     }
 
     private static String qualifiedName(String simpleName) {
-        return simpleName.equals("DelegatingBroker")
+        return simpleName.equals(DELEGATING_BROKER)
                 ? "org.apache.openjpa.kernel.DelegatingBroker"
                 : "org.apache.openjpa.lib.conf.ObjectValue";
     }
 
     private static String status(boolean run) {
-        return run ? "PASS" : "NOT_RUN";
+        return run ? "PASS" : NOT_RUN;
     }
 
     private static void check(boolean condition, String message) {

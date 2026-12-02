@@ -20,7 +20,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+@SuppressWarnings("java:S112")
 final class VariantAnalyzer {
+
+    private static final String NOT_RUN = "NOT_RUN";
 
     List<VariantResult> analyze(Path snapshotWorktree, Path workDirectory,
                                 Map<String, Map<Integer, String>> variants) throws Exception {
@@ -58,7 +61,7 @@ final class VariantAnalyzer {
         VariantBehaviorVerifier.TestOutcome tests = compilation.success()
                 ? new VariantBehaviorVerifier().run(compilation.classesDirectory(),
                 simpleName(classPath), variant)
-                : new VariantBehaviorVerifier.TestOutcome("NOT_RUN", "NOT_RUN", "NOT_RUN",
+                : new VariantBehaviorVerifier.TestOutcome(NOT_RUN, NOT_RUN, NOT_RUN,
                 0, compilation.message());
         Set<String> rules = new LinkedHashSet<>();
         smells.forEach(smell -> rules.add(smell.rule()));

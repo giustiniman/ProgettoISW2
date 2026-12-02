@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Collections;
 
+@SuppressWarnings("java:S6126")
 final class RefactoringVariantFactory {
 
     private static final int VARIANT_COUNT = 4;

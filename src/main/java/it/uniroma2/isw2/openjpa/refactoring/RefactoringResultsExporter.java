@@ -42,8 +42,10 @@ final class RefactoringResultsExporter {
         List<String> lines = new ArrayList<>();
         lines.add("Feature,PearsonCorrelationWithBuggy,Direction");
         for (Map.Entry<String, Double> entry : result.featureCorrelations().entrySet()) {
-            String direction = entry.getValue() > 0.0 ? "Positive"
-                    : entry.getValue() < 0.0 ? "Negative" : "None";
+            String direction;
+            if (entry.getValue() > 0.0) direction = "Positive";
+            else if (entry.getValue() < 0.0) direction = "Negative";
+            else direction = "None";
             lines.add(String.join(",", csv(entry.getKey()),
                     Double.toString(entry.getValue()), direction));
         }

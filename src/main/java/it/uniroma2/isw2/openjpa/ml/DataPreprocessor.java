@@ -68,6 +68,7 @@ final class DataPreprocessor {
         return new FittedPreprocessor(training, selectedAttributes, standardize, variant);
     }
 
+    @SuppressWarnings("java:S112")
     private AttributeSelection featureSelection(Instances training, Experiment experiment,
                                                 int seed) throws Exception {
         AttributeSelection selection = new AttributeSelection();
@@ -166,6 +167,29 @@ final class DataPreprocessor {
                               Standardize standardize,
                               PipelineVariant variant) {
 
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof FittedPreprocessor fitted)) return false;
+            return java.util.Objects.equals(standardizedTraining, fitted.standardizedTraining)
+                    && java.util.Arrays.equals(selectedAttributes, fitted.selectedAttributes)
+                    && java.util.Objects.equals(standardize, fitted.standardize)
+                    && variant == fitted.variant;
+        }
+
+        @Override
+        public int hashCode() {
+            int result = java.util.Objects.hash(standardizedTraining, standardize, variant);
+            return 31 * result + java.util.Arrays.hashCode(selectedAttributes);
+        }
+
+        @Override
+        public String toString() {
+            return "FittedPreprocessor[standardizedTraining=" + standardizedTraining
+                    + ", selectedAttributes=" + java.util.Arrays.toString(selectedAttributes)
+                    + ", standardize=" + standardize + ", variant=" + variant + "]";
+        }
+
         Instances trainingForClassifier(int seed) throws Exception {
             Instances training = new Instances(standardizedTraining);
             return variant.usesBalancing() ? balance(training, seed) : training;
@@ -210,5 +234,20 @@ final class DataPreprocessor {
     private record SelectionKey(long fingerprint, int instances, int attributes,
                                 ClassifierType classifier, FeatureSelectionMethod method,
                                 int seed) {
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) return true;
+            if (!(other instanceof SelectionKey key)) return false;
+            return fingerprint == key.fingerprint && instances == key.instances
+                    && attributes == key.attributes && classifier == key.classifier
+                    && method == key.method && seed == key.seed;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(fingerprint, instances, attributes,
+                    classifier, method, seed);
+        }
     }
 }
