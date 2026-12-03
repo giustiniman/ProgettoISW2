@@ -97,6 +97,9 @@ final class VariantAnalyzer {
         List<String> classNames = List.of(
                 "org.apache.openjpa.kernel.Broker",
                 "javax.transaction.Synchronization",
+                "javax.persistence.CacheRetrieveMode",
+                "org.apache.openjpa.lib.conf.ObjectValue",
+                "org.apache.openjpa.kernel.DataCacheRetrieveMode",
                 "org.apache.commons.lang.ObjectUtils");
         Set<String> paths = new LinkedHashSet<>();
         for (String className : classNames) {

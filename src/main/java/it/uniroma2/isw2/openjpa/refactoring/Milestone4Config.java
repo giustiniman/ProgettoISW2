@@ -10,7 +10,7 @@ import java.util.Properties;
 
 record Milestone4Config(Path inputCsv, Path repository, String repositoryUrl,
                         List<String> tagPatterns, Path workDirectory, Path outputDirectory,
-                        String studentName, int minimumLoc, int minimumWmc) {
+                        String studentName, int minimumLoc, int minimumWmc, int minimumSmells) {
 
     static Milestone4Config load() throws IOException {
         Path configPath = Path.of(System.getProperty("config.file", "config.properties"))
@@ -33,10 +33,11 @@ record Milestone4Config(Path inputCsv, Path repository, String repositoryUrl,
                 resolve(base, required(properties, "milestone4.output.directory")),
                 required(properties, "milestone4.student.name"),
                 Integer.parseInt(required(properties, "milestone4.minimum.loc")),
-                Integer.parseInt(required(properties, "milestone4.minimum.wmc"))
+                Integer.parseInt(required(properties, "milestone4.minimum.wmc")),
+                Integer.parseInt(required(properties, "milestone4.minimum.smells"))
         );
-        if (config.minimumLoc() < 1 || config.minimumWmc() < 1) {
-            throw new IllegalArgumentException("Le soglie LOC e WMC devono essere positive");
+        if (config.minimumLoc() < 1 || config.minimumWmc() < 1 || config.minimumSmells() < 1) {
+            throw new IllegalArgumentException("Le soglie LOC, WMC e NSmells devono essere positive");
         }
         return config;
     }

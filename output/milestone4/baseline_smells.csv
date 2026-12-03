@@ -168,3 +168,4 @@ Class,Rule,Line,Column,Description
 "openjpa-kernel/src/main/java/org/apache/openjpa/kernel/DelegatingBroker.java","AvoidCatchingGenericException",1415,18,"Avoid catching generic exceptions such as NullPointerException, RuntimeException, Exception in try-catch block"
 "openjpa-kernel/src/main/java/org/apache/openjpa/kernel/DelegatingBroker.java","AvoidCatchingGenericException",1423,18,"Avoid catching generic exceptions such as NullPointerException, RuntimeException, Exception in try-catch block"
 "openjpa-kernel/src/main/java/org/apache/openjpa/kernel/DelegatingBroker.java","AvoidCatchingGenericException",1431,18,"Avoid catching generic exceptions such as NullPointerException, RuntimeException, Exception in try-catch block"
+"openjpa-persistence/src/main/java/org/apache/openjpa/persistence/JPAProperties.java","UseUtilityClass",44,8,"This utility class has a non-private constructor"

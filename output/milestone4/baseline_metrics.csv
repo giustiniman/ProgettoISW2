@@ -1,3 +1,3 @@
 Release,Tag,Commit,Class,LOC,WMC,CBO,RFC,LCOM,NSmells
 "2.0.0","2.0.0","3c6051729cc63ac2daccb67569882c5857488496","openjpa-kernel/src/main/java/org/apache/openjpa/kernel/DelegatingBroker.java",1358,349,21,166,0.6685288548469543,169
-"2.0.0","2.0.0","3c6051729cc63ac2daccb67569882c5857488496","openjpa-lib/src/main/java/org/apache/openjpa/lib/conf/ObjectValue.java",61,20,5,17,0.9047618508338928,0
+"2.0.0","2.0.0","3c6051729cc63ac2daccb67569882c5857488496","openjpa-persistence/src/main/java/org/apache/openjpa/persistence/JPAProperties.java",89,33,7,20,0.9749999642372131,1

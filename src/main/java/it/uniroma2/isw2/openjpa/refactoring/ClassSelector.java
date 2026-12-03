@@ -15,7 +15,8 @@ import java.util.Locale;
 
 final class ClassSelector {
 
-    Selection select(Path dataset, String studentName, int minimumLoc, int minimumWmc)
+    Selection select(Path dataset, String studentName, int minimumLoc, int minimumWmc,
+                     int minimumSmells)
             throws IOException {
         Instances instances = new DatasetLoader().loadInstances(dataset);
         Attribute releaseAttribute = required(instances, "Release");
@@ -39,7 +40,8 @@ final class ClassSelector {
                 .orElseThrow(() -> new IOException("Il dataset non contiene release"));
         List<Candidate> ranking = byRelease.get(lastRelease).stream()
                 .filter(candidate -> candidate.loc() >= minimumLoc
-                        && candidate.wmc() >= minimumWmc)
+                        && candidate.wmc() >= minimumWmc
+                        && candidate.nSmells() >= minimumSmells)
                 .sorted(Comparator.comparingInt(Candidate::nSmells).reversed()
                         .thenComparing(Candidate::classPath))
                 .toList();
@@ -52,6 +54,7 @@ final class ClassSelector {
         List<Candidate> selected = List.of(
                 ranking.get(offset), ranking.get(ranking.size() - 1 - offset));
         return new Selection(lastRelease, letterNumber, offset, minimumLoc, minimumWmc,
+                minimumSmells,
                 instances.stream().filter(instance ->
                         instance.stringValue(releaseAttribute).equals(lastRelease)).toList().size(),
                 ranking, selected);
@@ -83,7 +86,8 @@ final class ClassSelector {
     }
 
     record Selection(String release, int letterNumber, int offset, int minimumLoc,
-                     int minimumWmc, int classesInRelease, List<Candidate> ranking,
+                     int minimumWmc, int minimumSmells, int classesInRelease,
+                     List<Candidate> ranking,
                      List<Candidate> selected) {
     }
 }

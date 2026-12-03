@@ -15,6 +15,7 @@ final class VariantBehaviorVerifier {
 
     private static final String NOT_RUN = "NOT_RUN";
     private static final String DELEGATING_BROKER = "DelegatingBroker";
+    private static final String JPA_PROPERTIES = "JPAProperties";
     private static final String CLOSE = "close";
     private static final String EQUALS = "equals";
     private static final String ADD_LIFECYCLE_LISTENER = "addLifecycleListener";
@@ -40,18 +41,52 @@ final class VariantBehaviorVerifier {
     }
 
     private static int runBlackBox(Class<?> selected, String simpleName) throws Exception {
-        return simpleName.equals(DELEGATING_BROKER)
-                ? brokerBlackBox(selected) : objectValueBlackBox(selected);
+        if (simpleName.equals(DELEGATING_BROKER)) return brokerBlackBox(selected);
+        if (simpleName.equals(JPA_PROPERTIES)) return jpaPropertiesBlackBox(selected);
+        return objectValueBlackBox(selected);
     }
 
     private static int runControlFlow(Class<?> selected, String simpleName) throws Exception {
-        return simpleName.equals(DELEGATING_BROKER)
-                ? brokerControlFlow(selected) : objectValueControlFlow(selected);
+        if (simpleName.equals(DELEGATING_BROKER)) return brokerControlFlow(selected);
+        if (simpleName.equals(JPA_PROPERTIES)) return jpaPropertiesControlFlow(selected);
+        return objectValueControlFlow(selected);
     }
 
     private static int runMutationOriented(Class<?> selected, String simpleName) throws Exception {
-        return simpleName.equals(DELEGATING_BROKER)
-                ? brokerMutationOriented(selected) : objectValueMutationOriented(selected);
+        if (simpleName.equals(DELEGATING_BROKER)) return brokerMutationOriented(selected);
+        if (simpleName.equals(JPA_PROPERTIES)) return jpaPropertiesMutationOriented(selected);
+        return objectValueMutationOriented(selected);
+    }
+
+    private static int jpaPropertiesBlackBox(Class<?> selected) throws Exception {
+        check((Boolean) invoke(selected, null, "isValidKey",
+                new Class<?>[]{String.class}, "javax.persistence.jdbc.url"),
+                "Una chiave JPA valida deve essere riconosciuta");
+        check(!(Boolean) invoke(selected, null, "isValidKey",
+                new Class<?>[]{String.class}, "openjpa.jdbc.url"),
+                "Una chiave senza prefisso JPA non deve essere riconosciuta");
+        check("JdbcUrl".equals(invoke(selected, null, "getBeanProperty",
+                new Class<?>[]{String.class}, "javax.persistence.jdbc.url")),
+                "Il nome bean non viene ricavato correttamente");
+        return 3;
+    }
+
+    private static int jpaPropertiesControlFlow(Class<?> selected) throws Exception {
+        RuntimeException invalid = expectRuntime(() -> invoke(selected, null,
+                "getBeanProperty", new Class<?>[]{String.class}, "openjpa.jdbc.url"));
+        check(invalid instanceof IllegalArgumentException,
+                "Una chiave non JPA deve produrre IllegalArgumentException");
+        check(invoke(selected, null, "convertToUserValue",
+                new Class<?>[]{String.class, Object.class}, "javax.persistence.x", (Object) null) == null,
+                "Un valore null deve restare null");
+        return 2;
+    }
+
+    private static int jpaPropertiesMutationOriented(Class<?> selected) throws Exception {
+        check((Boolean) invoke(selected, null, "isValidKey",
+                new Class<?>[]{String.class}, "javax.persistence."),
+                "Il prefisso JPA deve essere sufficiente per validare la chiave");
+        return 1;
     }
 
     private static int brokerBlackBox(Class<?> selected) throws Exception {
@@ -218,9 +253,13 @@ final class VariantBehaviorVerifier {
     }
 
     private static String qualifiedName(String simpleName) {
-        return simpleName.equals(DELEGATING_BROKER)
-                ? "org.apache.openjpa.kernel.DelegatingBroker"
-                : "org.apache.openjpa.lib.conf.ObjectValue";
+        if (simpleName.equals(DELEGATING_BROKER)) {
+            return "org.apache.openjpa.kernel.DelegatingBroker";
+        }
+        if (simpleName.equals(JPA_PROPERTIES)) {
+            return "org.apache.openjpa.persistence.JPAProperties";
+        }
+        return "org.apache.openjpa.lib.conf.ObjectValue";
     }
 
     private static String status(boolean run) {

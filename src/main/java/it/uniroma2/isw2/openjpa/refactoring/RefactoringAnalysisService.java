@@ -19,7 +19,7 @@ final class RefactoringAnalysisService {
 
     AnalysisResult analyze(Milestone4Config config) throws Exception {
         Selection selection = new ClassSelector().select(config.inputCsv(), config.studentName(),
-                config.minimumLoc(), config.minimumWmc());
+                config.minimumLoc(), config.minimumWmc(), config.minimumSmells());
         GitClient git = new GitClient(config.repository(), config.repositoryUrl());
         Snapshot snapshot = resolveSnapshot(git, config.tagPatterns(), selection.release());
         Path worktree = config.workDirectory().resolve("milestone4-" + System.nanoTime());

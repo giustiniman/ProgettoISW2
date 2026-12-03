@@ -26,7 +26,7 @@ class ClassSelectorTest {
         Files.writeString(dataset, csv);
 
         ClassSelector.Selection result = new ClassSelector()
-                .select(dataset, "Matteo", 50, 5);
+                .select(dataset, "Matteo", 50, 5, 1);
 
         assertEquals("2.0.0", result.release());
         assertEquals(13, result.letterNumber());

@@ -1,0 +1,9 @@
+You are an expert Java developer. Improve the maintainability of the attached C_0 class.
+
+Create C_3 without changing C_0 functionality and remove these PMD design and best-practice violations:
+- UseUtilityClass at line 44: This utility class has a non-private constructor
+
+The black-box and control-flow tests in tests/BB and tests/CF are provided and must pass.
+
+Do not include changes different from this request. C_3 must replace C_0 and work with the other components exactly as C_0 currently does.
+Return the complete Java source file. Take all the time needed to provide a complete and accurate result.
