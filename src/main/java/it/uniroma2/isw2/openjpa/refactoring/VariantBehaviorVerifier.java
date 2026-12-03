@@ -18,6 +18,7 @@ final class VariantBehaviorVerifier {
     private static final String JPA_PROPERTIES = "JPAProperties";
     private static final String CLOSE = "close";
     private static final String EQUALS = "equals";
+    private static final String IS_VALID_KEY = "isValidKey";
     private static final String ADD_LIFECYCLE_LISTENER = "addLifecycleListener";
     private static final String PROPERTY = "property";
 
@@ -59,10 +60,10 @@ final class VariantBehaviorVerifier {
     }
 
     private static int jpaPropertiesBlackBox(Class<?> selected) throws Exception {
-        check((Boolean) invoke(selected, null, "isValidKey",
+        check((Boolean) invoke(selected, null, IS_VALID_KEY,
                 new Class<?>[]{String.class}, "javax.persistence.jdbc.url"),
                 "Una chiave JPA valida deve essere riconosciuta");
-        check(!(Boolean) invoke(selected, null, "isValidKey",
+        check(!(Boolean) invoke(selected, null, IS_VALID_KEY,
                 new Class<?>[]{String.class}, "openjpa.jdbc.url"),
                 "Una chiave senza prefisso JPA non deve essere riconosciuta");
         check("JdbcUrl".equals(invoke(selected, null, "getBeanProperty",
@@ -83,7 +84,7 @@ final class VariantBehaviorVerifier {
     }
 
     private static int jpaPropertiesMutationOriented(Class<?> selected) throws Exception {
-        check((Boolean) invoke(selected, null, "isValidKey",
+        check((Boolean) invoke(selected, null, IS_VALID_KEY,
                 new Class<?>[]{String.class}, "javax.persistence."),
                 "Il prefisso JPA deve essere sufficiente per validare la chiave");
         return 1;
