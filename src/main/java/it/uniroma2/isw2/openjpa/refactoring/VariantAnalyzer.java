@@ -135,19 +135,6 @@ final class VariantAnalyzer {
         return String.join(java.io.File.pathSeparator, classpath);
     }
 
-    private static String compilationSourcePath(Path snapshotWorktree) throws IOException {
-        List<String> roots = new ArrayList<>();
-        try (var paths = Files.walk(snapshotWorktree)) {
-            paths.filter(Files::isDirectory)
-                    .filter(path -> path.endsWith(Path.of("src", "main", "java"))
-                            || path.endsWith(Path.of("generated-sources", "javacc"))
-                            || path.endsWith(Path.of("generated-sources", "annotations")))
-                    .forEach(path -> roots.add(path.toString()));
-        }
-        roots.add(snapshotWorktree.toString());
-        return String.join(java.io.File.pathSeparator, roots);
-    }
-
     private static String simpleName(String classPath) {
         String file = Path.of(classPath).getFileName().toString();
         return file.substring(0, file.length() - ".java".length());

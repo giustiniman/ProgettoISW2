@@ -5,6 +5,7 @@ import it.uniroma2.isw2.openjpa.metrics.CkMetricsCalculator;
 import it.uniroma2.isw2.openjpa.model.StaticMetrics;
 import it.uniroma2.isw2.openjpa.refactoring.ClassSelector.Candidate;
 import it.uniroma2.isw2.openjpa.refactoring.ClassSelector.Selection;
+import it.uniroma2.isw2.openjpa.refactoring.ClassSelector.SelectionCriteria;
 import it.uniroma2.isw2.openjpa.smell.SmellCounter;
 import it.uniroma2.isw2.openjpa.smell.SmellViolation;
 
@@ -57,13 +58,14 @@ final class RefactoringAnalysisService {
                                 profile.parameterizedMethods(), profile.totalParameters(),
                                 profile.maxMethodParameters(), profile.classJavadoc());
                     }).filter(java.util.Objects::nonNull).toList();
+            SelectionCriteria criteria = new SelectionCriteria(config.minimumLoc(),
+                    config.minimumWmc(), config.maximumWmc(), config.minimumSmells(),
+                    config.minimumPublicMethods(), config.minimumDocumentedMethods(),
+                    config.minimumDocumentedMethodRatio(), config.requireClassJavadoc(),
+                    config.minimumParameterizedMethods(), config.minimumTotalParameters(),
+                    config.minimumMaxMethodParameters(), config.minimumSubstantialMethods());
             Selection selection = new ClassSelector().select(config.release(), candidates,
-                    config.studentName(), config.minimumLoc(), config.minimumWmc(),
-                    config.maximumWmc(), config.minimumSmells(), config.minimumPublicMethods(),
-                    config.minimumDocumentedMethods(), config.minimumDocumentedMethodRatio(),
-                    config.requireClassJavadoc(), config.minimumParameterizedMethods(),
-                    config.minimumTotalParameters(), config.minimumMaxMethodParameters(),
-                    config.minimumSubstantialMethods(), candidates.size());
+                    config.studentName(), criteria, candidates.size());
             List<String> paths = selection.selected().stream().map(Candidate::classPath).toList();
             for (String path : paths) {
                 if (!Files.isRegularFile(worktree.resolve(path))) {

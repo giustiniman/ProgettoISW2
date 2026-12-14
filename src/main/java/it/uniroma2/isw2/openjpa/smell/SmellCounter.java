@@ -13,8 +13,11 @@ import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.net.URL;
+import java.util.logging.Logger;
 
 public final class SmellCounter {
+
+    private static final Logger LOGGER = Logger.getLogger(SmellCounter.class.getName());
 
     public Map<String, Integer> count(Path worktree, List<String> classPaths) throws IOException {
         Map<String, Integer> result = new HashMap<>();
@@ -32,13 +35,13 @@ public final class SmellCounter {
             // PMD 7 may recurse indefinitely while resolving the type hierarchy of
             // some old OpenJPA snapshots. Retry per file so that one malformed
             // hierarchy does not abort the whole release analysis.
-            System.err.println("WARN: PMD stack overflow; retrying files individually");
+            LOGGER.warning("PMD stack overflow; retrying files individually");
             java.util.ArrayList<SmellViolation> recovered = new java.util.ArrayList<>();
             for (String classPath : classPaths) {
                 try {
                     recovered.addAll(analyze(worktree, List.of(classPath)));
                 } catch (StackOverflowError fileOverflow) {
-                    System.err.println("WARN: PMD skipped " + classPath
+                    LOGGER.warning(() -> "PMD skipped " + classPath
                             + " because type resolution caused a stack overflow");
                 }
             }

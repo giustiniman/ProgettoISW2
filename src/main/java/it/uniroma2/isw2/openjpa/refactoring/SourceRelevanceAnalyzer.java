@@ -6,13 +6,7 @@ import java.util.regex.Pattern;
 /** Lightweight, source-based filter used to keep classes with testable public behaviour. */
 final class SourceRelevanceAnalyzer {
     private static final Pattern PUBLIC_METHOD = Pattern.compile(
-            "(?m)^\\s*public\\s+(?:(?:static|final|synchronized|abstract|native|strictfp)\\s+)*"
-                    + "(?:<[^>{}]+>\\s+)?[\\w.$<>?,\\[\\] ]+\\s+[\\w$]+\\s*\\(([^;{}]*)\\)"
-                    + "\\s*(?:throws [^{]+)?\\{");
-    private static final Pattern DOCUMENTED_PUBLIC_METHOD = Pattern.compile(
-            "(?ms)/\\*\\*.*?\\*/\\s*(?:@[A-Za-z0-9_$.()=,\\\"{}\\[\\] \\r\\n]+\\s*)*"
-                    + "public\\s+(?:(?:static|final|synchronized|abstract|native|strictfp)\\s+)*"
-                    + "(?:<[^>{}]+>\\s+)?[\\w.$<>?,\\[\\] ]+\\s+[\\w$]+\\s*\\(");
+            "(?m)^\\s*public\\b[^;{}]*\\(([^;{}]*)\\)[^;{}]*\\{");
 
     private SourceRelevanceAnalyzer() {
     }
@@ -84,9 +78,25 @@ final class SourceRelevanceAnalyzer {
 
     private static int countDocumentedMethods(String source) {
         int count = 0;
-        Matcher matcher = DOCUMENTED_PUBLIC_METHOD.matcher(source);
-        while (matcher.find()) {
-            count++;
+        boolean inJavadoc = false;
+        boolean hasJavadoc = false;
+        for (String line : source.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("/**")) {
+                inJavadoc = true;
+                hasJavadoc = true;
+            }
+            if (inJavadoc && trimmed.contains("*/")) {
+                inJavadoc = false;
+            }
+            if (hasJavadoc && trimmed.startsWith("public ") && trimmed.contains("(")) {
+                count++;
+                hasJavadoc = false;
+            }
+            if (!inJavadoc && hasJavadoc && !trimmed.isEmpty()
+                    && !trimmed.startsWith("@")) {
+                hasJavadoc = false;
+            }
         }
         return count;
     }

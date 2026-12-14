@@ -18,61 +18,33 @@ final class ClassSelector {
     // Compatibility overload for the focused selector unit tests.
     Selection select(Path dataset, String studentName, int minimumLoc, int minimumWmc,
                      int minimumSmells) throws IOException {
-        return select(dataset, studentName, minimumLoc, minimumWmc, Integer.MAX_VALUE,
-                minimumSmells, 0, 0);
-    }
-
-    Selection select(Path dataset, String studentName, int minimumLoc, int minimumWmc,
-                     int maximumWmc, int minimumSmells, int minimumPublicMethods,
-                     int minimumSubstantialMethods)
-            throws IOException {
+        SelectionCriteria criteria = new SelectionCriteria(minimumLoc, minimumWmc,
+                Integer.MAX_VALUE, minimumSmells, 0, 0, 0.0, false,
+                0, 0, 0, 0);
         Instances instances = new DatasetLoader().loadInstances(dataset);
         Attribute releaseAttribute = required(instances, "Release");
         Attribute classAttribute = required(instances, "Class");
         Attribute locAttribute = required(instances, "LOC");
         Attribute wmcAttribute = required(instances, "WMC");
         Attribute smellsAttribute = required(instances, "NSmells");
-
         LinkedHashMap<String, List<Candidate>> byRelease = new LinkedHashMap<>();
         for (Instance instance : instances) {
             String release = instance.stringValue(releaseAttribute);
             byRelease.computeIfAbsent(release, ignored -> new ArrayList<>()).add(new Candidate(
-                    release,
-                    instance.stringValue(classAttribute),
-                    (int) instance.value(locAttribute),
-                    (int) instance.value(wmcAttribute),
-                    (int) instance.value(smellsAttribute),
-                    0, 0
-            ));
+                    release, instance.stringValue(classAttribute), (int) instance.value(locAttribute),
+                    (int) instance.value(wmcAttribute), (int) instance.value(smellsAttribute), 0, 0));
         }
         String lastRelease = byRelease.keySet().stream().reduce((first, second) -> second)
                 .orElseThrow(() -> new IOException("Il dataset non contiene release"));
-        return select(lastRelease, byRelease.get(lastRelease), studentName, minimumLoc,
-                minimumWmc, maximumWmc, minimumSmells, minimumPublicMethods,
-                0, 0, false, 0, 0, 0, minimumSubstantialMethods,
+        return select(lastRelease, byRelease.get(lastRelease), studentName, criteria,
                 byRelease.get(lastRelease).size());
     }
 
     Selection select(String release, List<Candidate> candidates, String studentName,
-                     int minimumLoc, int minimumWmc, int maximumWmc, int minimumSmells,
-                     int minimumPublicMethods, int minimumDocumentedMethods,
-                     double minimumDocumentedMethodRatio, boolean requireClassJavadoc,
-                     int minimumParameterizedMethods, int minimumTotalParameters,
-                     int minimumMaxMethodParameters, int minimumSubstantialMethods,
-                     int classesInRelease)
+                     SelectionCriteria criteria, int classesInRelease)
             throws IOException {
         List<Candidate> ranking = candidates.stream()
-                .filter(candidate -> candidate.loc() >= minimumLoc
-                        && candidate.wmc() >= minimumWmc && candidate.wmc() <= maximumWmc
-                        && candidate.nSmells() >= minimumSmells
-                        && candidate.publicMethods() >= minimumPublicMethods
-                        && candidate.documentedMethods() >= minimumDocumentedMethods
-                        && candidate.documentedMethodRatio() >= minimumDocumentedMethodRatio
-                        && (!requireClassJavadoc || candidate.classJavadoc())
-                        && candidate.parameterizedMethods() >= minimumParameterizedMethods
-                        && candidate.totalParameters() >= minimumTotalParameters
-                        && candidate.maxMethodParameters() >= minimumMaxMethodParameters
-                        && candidate.substantialMethods() >= minimumSubstantialMethods)
+                .filter(candidate -> criteria.matches(candidate))
                 .sorted(Comparator.comparingInt(Candidate::nSmells).reversed()
                         .thenComparing(Candidate::classPath))
                 .toList();
@@ -88,12 +60,34 @@ final class ClassSelector {
         }
         List<Candidate> selected = List.of(
                 ranking.get(offset - 1), ranking.get(ranking.size() - offset));
-        return new Selection(release, letterNumber, offset, minimumLoc, minimumWmc,
-                maximumWmc, minimumSmells, minimumPublicMethods, minimumDocumentedMethods,
-                minimumDocumentedMethodRatio, requireClassJavadoc, minimumParameterizedMethods,
-                minimumTotalParameters, minimumMaxMethodParameters, minimumSubstantialMethods,
+        return new Selection(release, letterNumber, offset, criteria.minimumLoc(),
+                criteria.minimumWmc(), criteria.maximumWmc(), criteria.minimumSmells(),
+                criteria.minimumPublicMethods(), criteria.minimumDocumentedMethods(),
+                criteria.minimumDocumentedMethodRatio(), criteria.requireClassJavadoc(),
+                criteria.minimumParameterizedMethods(), criteria.minimumTotalParameters(),
+                criteria.minimumMaxMethodParameters(), criteria.minimumSubstantialMethods(),
                 classesInRelease,
                 ranking, selected);
+    }
+
+    record SelectionCriteria(int minimumLoc, int minimumWmc, int maximumWmc, int minimumSmells,
+                             int minimumPublicMethods, int minimumDocumentedMethods,
+                             double minimumDocumentedMethodRatio, boolean requireClassJavadoc,
+                             int minimumParameterizedMethods, int minimumTotalParameters,
+                             int minimumMaxMethodParameters, int minimumSubstantialMethods) {
+
+        boolean matches(Candidate candidate) {
+            return candidate.loc() >= minimumLoc && candidate.wmc() >= minimumWmc
+                    && candidate.wmc() <= maximumWmc && candidate.nSmells() >= minimumSmells
+                    && candidate.publicMethods() >= minimumPublicMethods
+                    && candidate.documentedMethods() >= minimumDocumentedMethods
+                    && candidate.documentedMethodRatio() >= minimumDocumentedMethodRatio
+                    && (!requireClassJavadoc || candidate.classJavadoc())
+                    && candidate.parameterizedMethods() >= minimumParameterizedMethods
+                    && candidate.totalParameters() >= minimumTotalParameters
+                    && candidate.maxMethodParameters() >= minimumMaxMethodParameters
+                    && candidate.substantialMethods() >= minimumSubstantialMethods;
+        }
     }
 
     private static Attribute required(Instances instances, String name) throws IOException {

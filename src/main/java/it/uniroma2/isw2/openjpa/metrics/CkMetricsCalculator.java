@@ -12,8 +12,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Logger;
 
 public final class CkMetricsCalculator {
+
+    private static final Logger LOGGER = Logger.getLogger(CkMetricsCalculator.class.getName());
 
     public Map<String, StaticMetrics> compute(Path worktree, List<String> classPaths) throws IOException {
         return computeInternal(worktree, classPaths, true);
@@ -66,8 +69,8 @@ public final class CkMetricsCalculator {
                     + " mancanti, " + errors.size() + " errori. Primo problema: " + detail);
         }
         if (!missing.isEmpty() || !errors.isEmpty()) {
-            System.err.println("WARN: CK ha escluso " + missing.size() + " classi senza risultato e "
-                    + errors.size() + " classi con errore di parsing");
+            LOGGER.warning(() -> "CK ha escluso " + missing.size()
+                    + " classi senza risultato e " + errors.size() + " classi con errore di parsing");
         }
         return Map.copyOf(metrics);
     }
