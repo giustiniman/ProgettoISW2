@@ -10,7 +10,14 @@ import java.util.Properties;
 
 record Milestone4Config(Path inputCsv, Path repository, String repositoryUrl,
                         List<String> tagPatterns, Path workDirectory, Path outputDirectory,
-                        String studentName, int minimumLoc, int minimumWmc, int minimumSmells) {
+                        String studentName, String release, int minimumLoc, int minimumWmc,
+                        int maximumWmc, int minimumSmells, int minimumPublicMethods,
+                        int minimumDocumentedMethods, double minimumDocumentedMethodRatio,
+                        boolean requireClassJavadoc, int minimumParameterizedMethods,
+                        int minimumTotalParameters, int minimumMaxMethodParameters,
+                        int minimumSubstantialMethods, int substantialMethodLoc,
+                        List<String> includedModules, List<String> excludedModules,
+                        List<String> excludedClasses, int javaRelease) {
 
     static Milestone4Config load() throws IOException {
         Path configPath = Path.of(System.getProperty("config.file", "config.properties"))
@@ -32,12 +39,44 @@ record Milestone4Config(Path inputCsv, Path repository, String repositoryUrl,
                 resolve(base, required(properties, "work.directory")),
                 resolve(base, required(properties, "milestone4.output.directory")),
                 required(properties, "milestone4.student.name"),
+                required(properties, "milestone4.release"),
                 Integer.parseInt(required(properties, "milestone4.minimum.loc")),
                 Integer.parseInt(required(properties, "milestone4.minimum.wmc")),
-                Integer.parseInt(required(properties, "milestone4.minimum.smells"))
+                Integer.parseInt(required(properties, "milestone4.maximum.wmc")),
+                Integer.parseInt(required(properties, "milestone4.minimum.smells")),
+                Integer.parseInt(required(properties, "milestone4.minimum.public.methods")),
+                Integer.parseInt(required(properties, "milestone4.minimum.documented.methods")),
+                Double.parseDouble(required(properties, "milestone4.minimum.documented.method.ratio")),
+                Boolean.parseBoolean(required(properties, "milestone4.require.class.javadoc")),
+                Integer.parseInt(required(properties, "milestone4.minimum.parameterized.methods")),
+                Integer.parseInt(required(properties, "milestone4.minimum.total.parameters")),
+                Integer.parseInt(required(properties, "milestone4.minimum.max.method.parameters")),
+                Integer.parseInt(required(properties, "milestone4.minimum.substantial.methods")),
+                Integer.parseInt(required(properties, "milestone4.substantial.method.loc")),
+                Arrays.stream(properties.getProperty("milestone4.included.modules", "").split(","))
+                        .map(String::trim)
+                        .filter(value -> !value.isEmpty())
+                        .toList(),
+                Arrays.stream(properties.getProperty("milestone4.excluded.modules", "").split(","))
+                        .map(String::trim)
+                        .filter(value -> !value.isEmpty())
+                        .toList(),
+                Arrays.stream(properties.getProperty("milestone4.excluded.classes", "").split(","))
+                        .map(String::trim)
+                        .filter(value -> !value.isEmpty())
+                        .toList(),
+                Integer.parseInt(required(properties, "milestone4.java.release"))
         );
-        if (config.minimumLoc() < 1 || config.minimumWmc() < 1 || config.minimumSmells() < 1) {
+        if (config.minimumLoc() < 1 || config.minimumWmc() < 1 || config.maximumWmc() < config.minimumWmc()
+                || config.minimumSmells() < 1 || config.minimumPublicMethods() < 1
+                || config.minimumDocumentedMethods() < 1 || config.minimumDocumentedMethodRatio() < 0
+                || config.minimumDocumentedMethodRatio() > 1 || config.minimumParameterizedMethods() < 1
+                || config.minimumTotalParameters() < 1 || config.minimumMaxMethodParameters() < 1
+                || config.minimumSubstantialMethods() < 1 || config.substantialMethodLoc() < 1) {
             throw new IllegalArgumentException("Le soglie LOC, WMC e NSmells devono essere positive");
+        }
+        if (config.javaRelease() < 17) {
+            throw new IllegalArgumentException("milestone4.java.release deve essere almeno 17");
         }
         return config;
     }

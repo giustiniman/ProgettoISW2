@@ -1,2 +1,2 @@
 Classifier,Pipeline,CvPrecision,CvRecall,CvF1,CvAUC,CvKappa,CvNPofB20,SelectionScore,TrainingInstances,TrainingAfterBalancing,FeatureCount
-RandomForest,WrapperForward+Balancing,0.691192,0.784615,0.734921,0.955644,0.690947,0.660256,0.768949,11657,20194,8
+RandomForest,WrapperForward+Balancing,0.684578,0.785051,0.731359,0.954241,0.687915,0.660929,0.767695,12888,22418,7

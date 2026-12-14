@@ -1,0 +1,18 @@
+You are an expert Java developer. Improve the maintainability of the attached C_0 class.
+
+Create C_2 without changing C_0 functionality and remove these PMD design and best-practice violations:
+- GodClass at line 46: Possible God Class (WMC=51, ATFD=46, TCC=19.048%)
+- LawOfDemeter at line 173: Access to field `OBJECT` on foreign value `JavaTypes` (degree 1)
+- CyclomaticComplexity at line 184: The method 'record()' has a cyclomatic complexity of 12.
+- LooseCoupling at line 199: Avoid using implementation types like 'Map'; use the interface instead
+- SystemPrintln at line 269: Usage of System.out/err
+- LawOfDemeter at line 284: Access to field `writer` on foreign value `flags` (degree 1)
+- LawOfDemeter at line 287: Access to field `writer` on foreign value `flags` (degree 1)
+- LawOfDemeter at line 296: Access to field `file` on foreign value `flags` (degree 1)
+- GuardLogStatement at line 332: Logger calls should be surrounded by log level guards.
+- GuardLogStatement at line 342: Logger calls should be surrounded by log level guards.
+
+The black-box tests in tests/BB are provided and must pass.
+
+Do not include changes different from this request. C_2 must replace C_0 and work with the other components exactly as C_0 currently does.
+Return the complete Java source file. Take all the time needed to provide a complete and accurate result.

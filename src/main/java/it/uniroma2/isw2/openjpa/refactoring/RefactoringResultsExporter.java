@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -17,6 +18,20 @@ final class RefactoringResultsExporter {
 
     void write(Path outputDirectory, AnalysisResult result) throws IOException {
         Files.createDirectories(outputDirectory);
+        Path classesDirectory = outputDirectory.resolve("classes");
+        if (Files.exists(classesDirectory)) {
+            try (var paths = Files.walk(classesDirectory)) {
+                paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                    try {
+                        Files.deleteIfExists(path);
+                    } catch (IOException exception) {
+                        throw new ExportCleanupException(exception);
+                    }
+                });
+            } catch (ExportCleanupException exception) {
+                throw exception.cause;
+            }
+        }
         writeRanking(outputDirectory.resolve("class_ranking.csv"), result);
         writeBaseline(outputDirectory.resolve("baseline_metrics.csv"), result);
         writeSmells(outputDirectory.resolve("baseline_smells.csv"), result.smells());
@@ -35,6 +50,14 @@ final class RefactoringResultsExporter {
                         variant.getValue(), StandardCharsets.UTF_8);
             }
             writePrompts(classDirectory, candidate, result);
+        }
+    }
+
+    private static final class ExportCleanupException extends RuntimeException {
+        private final IOException cause;
+
+        private ExportCleanupException(IOException cause) {
+            this.cause = cause;
         }
     }
 
@@ -70,7 +93,7 @@ final class RefactoringResultsExporter {
 
     private static void writeRanking(Path path, AnalysisResult result) throws IOException {
         List<String> lines = new ArrayList<>();
-        lines.add("Rank,Selected,Release,Class,LOC,WMC,NSmells");
+        lines.add("Rank,Selected,Release,Class,LOC,WMC,NSmells,PublicMethods,SubstantialMethods");
         List<Candidate> ranking = result.selection().ranking();
         for (int index = 0; index < ranking.size(); index++) {
             Candidate candidate = ranking.get(index);
@@ -79,7 +102,8 @@ final class RefactoringResultsExporter {
                     result.selection().selected().contains(candidate) ? "Yes" : "No",
                     csv(candidate.release()), csv(candidate.classPath()),
                     Integer.toString(candidate.loc()), Integer.toString(candidate.wmc()),
-                    Integer.toString(candidate.nSmells())));
+                    Integer.toString(candidate.nSmells()), Integer.toString(candidate.publicMethods()),
+                    Integer.toString(candidate.substantialMethods())));
         }
         Files.write(path, lines, StandardCharsets.UTF_8);
     }

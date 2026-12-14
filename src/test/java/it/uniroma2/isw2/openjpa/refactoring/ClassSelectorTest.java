@@ -14,7 +14,7 @@ class ClassSelectorTest {
     Path temporaryDirectory;
 
     @Test
-    void matteoSelectsFourthClassFromBothEnds() throws Exception {
+    void matteoSelectsThirdClassFromBothEnds() throws Exception {
         Path dataset = temporaryDirectory.resolve("dataset.csv");
         StringBuilder csv = new StringBuilder(
                 "Project,Release,Class,LOC,WMC,NSmells,Buggy\n");
@@ -31,7 +31,7 @@ class ClassSelectorTest {
         assertEquals("2.0.0", result.release());
         assertEquals(13, result.letterNumber());
         assertEquals(3, result.offset());
-        assertEquals("class3.java", result.selected().get(0).classPath());
-        assertEquals("class6.java", result.selected().get(1).classPath());
+        assertEquals("class2.java", result.selected().get(0).classPath());
+        assertEquals("class7.java", result.selected().get(1).classPath());
     }
 }

@@ -56,7 +56,7 @@ final class WhatIfResultsExporter {
             writer.write("Metric,Value,Definition");
             writer.newLine();
             writeMetric(writer, "PreventedTotal", Integer.toString(result.preventedTotal()),
-                    "ActualBuggy(B+) - EstimatedBuggy(B)");
+                    "EstimatedBuggy(B+) - EstimatedBuggy(B)");
             writeMetric(writer, "PreventedProportion",
                     decimal(result.preventedProportion()),
                     "PreventedTotal / ActualBuggy(A)");

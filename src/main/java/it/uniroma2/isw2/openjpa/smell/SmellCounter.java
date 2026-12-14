@@ -26,6 +26,28 @@ public final class SmellCounter {
 
     public List<SmellViolation> findViolations(Path worktree, List<String> classPaths)
             throws IOException {
+        try {
+            return analyze(worktree, classPaths);
+        } catch (StackOverflowError overflow) {
+            // PMD 7 may recurse indefinitely while resolving the type hierarchy of
+            // some old OpenJPA snapshots. Retry per file so that one malformed
+            // hierarchy does not abort the whole release analysis.
+            System.err.println("WARN: PMD stack overflow; retrying files individually");
+            java.util.ArrayList<SmellViolation> recovered = new java.util.ArrayList<>();
+            for (String classPath : classPaths) {
+                try {
+                    recovered.addAll(analyze(worktree, List.of(classPath)));
+                } catch (StackOverflowError fileOverflow) {
+                    System.err.println("WARN: PMD skipped " + classPath
+                            + " because type resolution caused a stack overflow");
+                }
+            }
+            return List.copyOf(recovered);
+        }
+    }
+
+    private List<SmellViolation> analyze(Path worktree, List<String> classPaths)
+            throws IOException {
         PMDConfiguration configuration = configuration();
         for (String classPath : classPaths) {
             configuration.addInputPath(worktree.resolve(classPath));

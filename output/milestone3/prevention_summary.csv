@@ -1,7 +1,7 @@
 Metric,Value,Definition
-PreventedTotal,80,ActualBuggy(B+) - EstimatedBuggy(B)
-PreventedProportion,0.051282,PreventedTotal / ActualBuggy(A)
-PreventedAmongSmellyBuggy,0.056417,PreventedTotal / ActualBuggy(B+)
-PairedPredictedPrevented,275,Predicted Yes on B+ and No on B
-PairedPredictedWorsened,22,Predicted No on B+ and Yes on B
-NetEstimatedReduction,253,EstimatedBuggy(B+) - EstimatedBuggy(B)
+PreventedTotal,0,EstimatedBuggy(B+) - EstimatedBuggy(B)
+PreventedProportion,0.000000,PreventedTotal / ActualBuggy(A)
+PreventedAmongSmellyBuggy,0.000000,PreventedTotal / ActualBuggy(B+)
+PairedPredictedPrevented,0,Predicted Yes on B+ and No on B
+PairedPredictedWorsened,0,Predicted No on B+ and Yes on B
+NetEstimatedReduction,0,EstimatedBuggy(B+) - EstimatedBuggy(B)

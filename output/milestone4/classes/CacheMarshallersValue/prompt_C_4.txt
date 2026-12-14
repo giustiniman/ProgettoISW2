@@ -1,0 +1,12 @@
+You are an expert Java developer. Improve the maintainability of the attached C_0 class.
+
+Create C_4 without changing C_0 functionality and remove these PMD design and best-practice violations:
+- ImmutableField at line 43: Field '_conf' may be declared final
+- LooseCoupling at line 44: Avoid using implementation types like 'Map'; use the interface instead
+- LawOfDemeter at line 107: Access to field `cacheMarshallerPlugins` on foreign value `(OpenJPAConfigurationImpl) c` (degree 1)
+- LooseCoupling at line 111: Avoid using implementation types like 'Map'; use the interface instead
+
+The black-box, control-flow and mutation-oriented tests in tests/BB, tests/CF and tests/MT are provided and must pass.
+
+Do not include changes different from this request. C_4 must replace C_0 and work with the other components exactly as C_0 currently does.
+Return the complete Java source file. Take all the time needed to provide a complete and accurate result.

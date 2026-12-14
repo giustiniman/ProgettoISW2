@@ -26,7 +26,8 @@ final class VariantAnalyzer {
     private static final String NOT_RUN = "NOT_RUN";
 
     List<VariantResult> analyze(Path snapshotWorktree, Path workDirectory,
-                                Map<String, Map<Integer, String>> variants) throws Exception {
+                                Map<String, Map<Integer, String>> variants,
+                                int javaRelease) throws Exception {
         List<VariantResult> results = new ArrayList<>();
         Path analysisRoot = Files.createTempDirectory(workDirectory, "milestone4-variants-");
         try {
@@ -37,7 +38,7 @@ final class VariantAnalyzer {
                     for (Map.Entry<Integer, String> variant : selected.getValue().entrySet()) {
                         Files.writeString(sourceFile, variant.getValue());
                         results.add(analyzeOne(snapshotWorktree, analysisRoot, selected.getKey(),
-                                variant.getKey(), sourceFile));
+                                variant.getKey(), sourceFile, javaRelease));
                     }
                 } finally {
                     Files.writeString(sourceFile, original);
@@ -50,16 +51,17 @@ final class VariantAnalyzer {
     }
 
     private static VariantResult analyzeOne(Path snapshotWorktree, Path analysisRoot,
-                                            String classPath, int variant, Path sourceFile)
+                                            String classPath, int variant, Path sourceFile,
+                                            int javaRelease)
             throws Exception {
         StaticMetrics metrics = new CkMetricsCalculator()
                 .compute(snapshotWorktree, List.of(classPath)).get(classPath);
         List<SmellViolation> smells = new SmellCounter()
                 .findViolations(snapshotWorktree, List.of(classPath));
         Path classesDirectory = analysisRoot.resolve(simpleName(classPath) + "-C_" + variant);
-        Compilation compilation = compile(sourceFile, classesDirectory);
+        Compilation compilation = compile(sourceFile, classesDirectory, javaRelease, snapshotWorktree);
         VariantBehaviorVerifier.TestOutcome tests = compilation.success()
-                ? new VariantBehaviorVerifier().run(compilation.classesDirectory(),
+                ? new VariantBehaviorVerifier().run(compilation.classesDirectory(), snapshotWorktree,
                 simpleName(classPath), variant)
                 : new VariantBehaviorVerifier.TestOutcome(NOT_RUN, NOT_RUN, NOT_RUN,
                 0, compilation.message());
@@ -69,7 +71,9 @@ final class VariantAnalyzer {
                 tests, metrics, smells.size(), List.copyOf(rules));
     }
 
-    private static Compilation compile(Path source, Path classesDirectory) throws IOException {
+    private static Compilation compile(Path source, Path classesDirectory, int javaRelease,
+                                       Path snapshotWorktree)
+            throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             return new Compilation(false, classesDirectory,
@@ -80,8 +84,9 @@ final class VariantAnalyzer {
         try (StandardJavaFileManager files = compiler.getStandardFileManager(
                 diagnostics, java.util.Locale.ROOT, java.nio.charset.StandardCharsets.UTF_8)) {
             Iterable<? extends JavaFileObject> units = files.getJavaFileObjects(source.toFile());
-            List<String> options = List.of("--release", "8", "-proc:none", "-classpath",
-                    compilationClasspath(), "-d", classesDirectory.toString());
+            List<String> options = List.of("--release", Integer.toString(javaRelease), "-proc:none",
+                    "-classpath",
+                    compilationClasspath(snapshotWorktree), "-d", classesDirectory.toString());
             boolean success = Boolean.TRUE.equals(compiler.getTask(
                     null, files, diagnostics, options, null, units).call());
             String message = diagnostics.getDiagnostics().stream()
@@ -93,26 +98,54 @@ final class VariantAnalyzer {
         }
     }
 
-    private static String compilationClasspath() {
+    private static String compilationClasspath(Path snapshotWorktree) throws IOException {
         List<String> classNames = List.of(
                 "org.apache.openjpa.kernel.Broker",
                 "javax.transaction.Synchronization",
                 "javax.persistence.CacheRetrieveMode",
+                "jakarta.persistence.PersistenceException",
+                "jakarta.transaction.Synchronization",
+                "org.apache.xbean.asm9.ClassReader",
+                "org.postgresql.Driver",
                 "org.apache.openjpa.lib.conf.ObjectValue",
                 "org.apache.openjpa.kernel.DataCacheRetrieveMode",
                 "org.apache.commons.lang.ObjectUtils");
-        Set<String> paths = new LinkedHashSet<>();
+        Set<String> classpath = new LinkedHashSet<>();
+        // The snapshot's compiled OpenJPA classes must win over the 2.0
+        // analysis dependencies on the application classpath.
+        try (var stream = Files.walk(snapshotWorktree)) {
+            stream.filter(Files::isDirectory)
+                    .filter(path -> path.endsWith(Path.of("target", "classes"))
+                            || path.endsWith(Path.of("target", "test-classes")))
+                    .forEach(path -> classpath.add(path.toString()));
+        }
         for (String className : classNames) {
+            if (className.startsWith("org.apache.openjpa.")) {
+                continue;
+            }
             try {
                 Class<?> type = Class.forName(className);
                 URI location = type.getProtectionDomain().getCodeSource().getLocation().toURI();
-                paths.add(Path.of(location).toString());
+                classpath.add(Path.of(location).toString());
             } catch (Exception exception) {
-                throw new IllegalStateException("Dipendenza di compilazione non disponibile: "
-                        + className, exception);
+                // Optional legacy API: OpenJPA 4.2 classes are supplied by the
+                // snapshot build and must not require OpenJPA 2.x at runtime.
             }
         }
-        return String.join(java.io.File.pathSeparator, paths);
+        return String.join(java.io.File.pathSeparator, classpath);
+    }
+
+    private static String compilationSourcePath(Path snapshotWorktree) throws IOException {
+        List<String> roots = new ArrayList<>();
+        try (var paths = Files.walk(snapshotWorktree)) {
+            paths.filter(Files::isDirectory)
+                    .filter(path -> path.endsWith(Path.of("src", "main", "java"))
+                            || path.endsWith(Path.of("generated-sources", "javacc"))
+                            || path.endsWith(Path.of("generated-sources", "annotations")))
+                    .forEach(path -> roots.add(path.toString()));
+        }
+        roots.add(snapshotWorktree.toString());
+        return String.join(java.io.File.pathSeparator, roots);
     }
 
     private static String simpleName(String classPath) {

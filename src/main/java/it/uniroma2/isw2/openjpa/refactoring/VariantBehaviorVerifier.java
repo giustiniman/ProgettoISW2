@@ -7,6 +7,9 @@ import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -22,9 +25,14 @@ final class VariantBehaviorVerifier {
     private static final String ADD_LIFECYCLE_LISTENER = "addLifecycleListener";
     private static final String PROPERTY = "property";
 
-    TestOutcome run(Path classesDirectory, String simpleName, int variant) {
+    TestOutcome run(Path classesDirectory, Path snapshotWorktree, String simpleName, int variant) {
+        if (!simpleName.equals(DELEGATING_BROKER) && !simpleName.equals(JPA_PROPERTIES)
+                && !simpleName.equals("ObjectValue")) {
+            return new TestOutcome(NOT_RUN, NOT_RUN, NOT_RUN, 0,
+                    "Nessuna suite di test specifica disponibile per " + simpleName);
+        }
         try (SelectedClassLoader loader = new SelectedClassLoader(
-                new URL[]{classesDirectory.toUri().toURL()},
+                classpath(classesDirectory, snapshotWorktree),
                 getClass().getClassLoader(), qualifiedName(simpleName))) {
             Class<?> selected = loader.loadClass(qualifiedName(simpleName));
             int blackBox = variant >= 2 ? runBlackBox(selected, simpleName) : 0;
@@ -39,6 +47,19 @@ final class VariantBehaviorVerifier {
                     variant >= 3 ? "FAIL" : NOT_RUN,
                     variant >= 4 ? "FAIL" : NOT_RUN, 0, message);
         }
+    }
+
+    private static URL[] classpath(Path classesDirectory, Path snapshotWorktree) throws Exception {
+        List<URL> urls = new ArrayList<>();
+        urls.add(classesDirectory.toUri().toURL());
+        try (var stream = Files.walk(snapshotWorktree)) {
+            for (Path path : stream.filter(Files::isDirectory)
+                    .filter(path -> path.endsWith(Path.of("target", "classes"))
+                            || path.endsWith(Path.of("target", "test-classes"))).toList()) {
+                urls.add(path.toUri().toURL());
+            }
+        }
+        return urls.toArray(URL[]::new);
     }
 
     private static int runBlackBox(Class<?> selected, String simpleName) throws Exception {
@@ -293,12 +314,19 @@ final class VariantBehaviorVerifier {
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!name.equals(selectedClass)) {
-                return super.loadClass(name, resolve);
-            }
+            boolean childFirst = name.equals(selectedClass)
+                    || name.startsWith("org.apache.openjpa.")
+                    || name.startsWith("jakarta.");
+            if (!childFirst) return super.loadClass(name, resolve);
             synchronized (getClassLoadingLock(name)) {
                 Class<?> loaded = findLoadedClass(name);
-                if (loaded == null) loaded = findClass(name);
+                if (loaded == null) {
+                    try {
+                        loaded = findClass(name);
+                    } catch (ClassNotFoundException exception) {
+                        loaded = super.loadClass(name, resolve);
+                    }
+                }
                 if (resolve) resolveClass(loaded);
                 return loaded;
             }

@@ -133,7 +133,10 @@ final class WhatIfAnalysisService {
             }
         }
 
-        int preventedTotal = actualBPlus - b.predictedBuggy();
+        // Compare predictions for the same instances before and after the
+        // counterfactual change. Do not mix actual labels in B+ with model
+        // predictions in B, as that can produce a misleading negative value.
+        int preventedTotal = bPlus.predictedBuggy() - b.predictedBuggy();
         double proportion = ratio(preventedTotal, actualA);
         double amongSmellyBuggy = ratio(preventedTotal, actualBPlus);
         int netEstimatedReduction = bPlus.predictedBuggy() - b.predictedBuggy();

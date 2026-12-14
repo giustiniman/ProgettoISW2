@@ -16,6 +16,22 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CkMetricsCalculator {
 
     public Map<String, StaticMetrics> compute(Path worktree, List<String> classPaths) throws IOException {
+        return computeInternal(worktree, classPaths, true);
+    }
+
+    /**
+     * Computes the metrics that CK can obtain and skips source files for which
+     * the old CK parser returns no class result.  This is used by Milestone 4
+     * while building a ranking over a complete historical release: one
+     * unsupported helper source must not discard the entire release.
+     */
+    public Map<String, StaticMetrics> computeAvailable(Path worktree, List<String> classPaths)
+            throws IOException {
+        return computeInternal(worktree, classPaths, false);
+    }
+
+    private Map<String, StaticMetrics> computeInternal(Path worktree, List<String> classPaths,
+                                                        boolean strict) throws IOException {
         Path root = worktree.toAbsolutePath().normalize();
         Map<String, List<CKClassResult>> resultsByFile = new ConcurrentHashMap<>();
         List<String> errors = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -43,11 +59,15 @@ public final class CkMetricsCalculator {
         Map<String, StaticMetrics> metrics = collectMetrics(
                 root, classPaths, resultsByFile, missing);
 
-        if (!missing.isEmpty() || !errors.isEmpty()) {
+        if (strict && (!missing.isEmpty() || !errors.isEmpty())) {
             String detail = errors.isEmpty() ? "nessun risultato CK per " + missing.get(0)
                     : errors.get(0);
             throw new IOException("CK non ha analizzato tutte le classi: " + missing.size()
                     + " mancanti, " + errors.size() + " errori. Primo problema: " + detail);
+        }
+        if (!missing.isEmpty() || !errors.isEmpty()) {
+            System.err.println("WARN: CK ha escluso " + missing.size() + " classi senza risultato e "
+                    + errors.size() + " classi con errore di parsing");
         }
         return Map.copyOf(metrics);
     }

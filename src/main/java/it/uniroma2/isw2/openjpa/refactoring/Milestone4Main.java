@@ -24,7 +24,9 @@ public final class Milestone4Main {
             for (Candidate candidate : result.selection().selected()) {
                 LOGGER.info(() -> "  selezionata: " + candidate.classPath()
                         + " (LOC=" + candidate.loc() + ", WMC=" + candidate.wmc()
-                        + ", NSmells=" + candidate.nSmells() + ")");
+                        + ", NSmells=" + candidate.nSmells()
+                        + ", publicMethods=" + candidate.publicMethods()
+                        + ", substantialMethods=" + candidate.substantialMethods() + ")");
             }
             LOGGER.info(() -> "Input e prompt Milestone 4 scritti in: "
                     + config.outputDirectory());
