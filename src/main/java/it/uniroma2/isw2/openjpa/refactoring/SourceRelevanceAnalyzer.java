@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 /** Lightweight, source-based filter used to keep classes with testable public behaviour. */
 final class SourceRelevanceAnalyzer {
     private static final Pattern PUBLIC_METHOD = Pattern.compile(
-            "(?m)^\\s*public\\b[^;{}]*\\(([^;{}]*)\\)[^;{}]*\\{");
+            "(?m)^\\s*+public\\b[^;{}()]*+\\(([^;{}()]*+)\\)[^;{}]*+\\{");
 
     private SourceRelevanceAnalyzer() {
     }
